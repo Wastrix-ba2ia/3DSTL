@@ -1,21 +1,19 @@
-# 3DSTL v0.1.5 · 2026-10-30
+# 3DSTL v0.1.6 · 2026-12-19
 
 ## 更新内容
-- **NAS 预览加速**：新增网络路径缓存索引，文件大小、修改时间未变化时复用本机图片，减少重复读取和渲染。Windows 仅提供匿名数据流时仍保留完整读取回退，首次生成依然可能较慢。
-- **文件夹预生成与进度**：在管理器点击“文件夹预生成”，选择目录后按文件大小排队，显示当前文件、完成数量和失败原因；支持取消与强制更新。仅处理当前目录，不递归，不在每个文件图标上显示动态进度。
-- **独立本地缓存**：默认256 MiB上限，按需淘汰旧图片，无常驻后台进程。NAS文件若内容变了但大小、修改时间均未变化，请使用“强制更新”。
-- **GitHub 在线升级**：桌面版可自动检查和下载正式版本，通过SHA256校验后点击“安装更新”；新版本使用独立目录，失败保留旧版。
-- **品牌图标**：使用作者提供的黑白标志，升级后更新桌面快捷方式图标。
+- 优化三角形 OBJ 的读取：分批解析和导出，减少大型模型首次生成预览的耗时与内存开销；保留完整几何输入，沿用现有缩略图简化机制。
+- 修复部分接近 500 万面的 OBJ 转换超时：本机狐狸模型由超过 150 秒未完成降至约 15 秒，女性人体模型约 21 秒完成。实际速度取决于文件和电脑配置。
+- 保留负索引、纹理/法线索引兼容；多边形 OBJ 继续使用原解析器，非法顶点索引会明确拒绝。
+- 已验证桌面五个大型 OBJ 的 Windows 缩略图生成。新文件由资源管理器按需请求，首次生成仍需等待，无新增常驻扫描进程。
 
 ## 安装与更新
-下载 Windows x64 ZIP，解压后运行“安装-Install.exe”。已有桌面版也可在3DSTL中点击“检查更新”，下载校验完成后点击“安装更新”。
+下载 Windows x64 ZIP，解压后运行“安装-Install.exe”。已有桌面版可点击“检查更新”，校验完成后点击“安装更新”。升级会重新绑定已启用的缩略图格式；若仍显示旧图标，可打开管理器修复。
 
-微软商店版与桌面版分别发布：商店版由Microsoft Store更新，不通过GitHub替换商店安装文件。
+微软商店版 0.2.6.0 单独提交审核，通过后由 Microsoft Store 更新；不使用 GitHub 包替换商店安装文件。
 
 ## English
-- NAS metadata-based preview cache reduces repeated model reads; anonymous Shell streams still use the full-read fallback.
-- Cancellable folder preview generation with current-file progress and failure details; current folder only, no recursion. Force refresh handles unchanged metadata.
-- Bounded local image cache (256 MiB by default), no resident background service.
-- Desktop GitHub stable-release download, SHA256 verification and version-directory upgrade with previous-version preservation.
-- Publisher-provided brand icon and updated shortcut icon.
-- Microsoft Store installations update through Microsoft Store separately.
+- Stream triangular OBJ files in bounded batches, reducing conversion time and memory use while preserving complete geometry input for the existing thumbnail simplifier.
+- Fix conversion timeouts for some models near five million faces: one local fox model improved from a 150-second timeout to about 15 seconds; a human figure completed in about 21 seconds. Performance varies by model and hardware.
+- Preserve relative and texture/normal index support; polygons retain the general parser, and invalid vertex indices are rejected.
+- Verified Windows thumbnails for five large OBJ files. Explorer generates previews on demand; first generation takes time and no resident scanner is added.
+- Desktop upgrades rebind enabled thumbnail formats. Microsoft Store version 0.2.6.0 is submitted separately and updates through Microsoft Store after approval.

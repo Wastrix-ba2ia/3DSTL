@@ -1,5 +1,55 @@
 import sys,pathlib,struct,math,re,base64,xml.etree.ElementTree as ET,zipfile
 source=pathlib.Path(sys.argv[1]);dest=pathlib.Path(sys.argv[2]);ext=source.suffix.lower()
+
+def fast_triangle_obj(source,dest):
+ # Two streaming passes avoid trimesh's large text/normal/material allocations.
+ # Leave polygon triangulation to the general reader, preserving its behavior.
+ from array import array
+ import numpy as np
+ vertices=array('d');count=0
+ with source.open('rb') as stream:
+  for line in stream:
+   fields=line.split(b'#',1)[0].split()
+   if not fields:continue
+   if fields[0]==b'v':
+    if len(fields)<4:raise ValueError('Invalid OBJ vertex')
+    vertices.extend(float(x) for x in fields[1:4])
+   elif fields[0]==b'f':
+    if len(fields)!=4:return False
+    count+=1
+    if count>20000000:raise ValueError('OBJ exceeds 20 million preview triangles')
+ if not count:raise ValueError('No mesh faces')
+ points=np.frombuffer(vertices,dtype=np.float64).reshape((-1,3))
+ if not np.isfinite(points).all():raise ValueError('Non-finite OBJ vertex')
+ record=np.dtype([('normal','<f4',(3,)),('vertices','<f4',(3,3)),('attribute','<u2')])
+ with source.open('rb') as stream,dest.open('wb') as output:
+  output.write(b'3DSTL OBJ geometry preview'.ljust(80,b'\0'))
+  output.write(struct.pack('<I',count))
+  seen=0;faces=[];written=0
+  def flush():
+   if not faces:return
+   chunk=np.zeros(len(faces),dtype=record)
+   chunk['vertices']=points[np.asarray(faces,dtype=np.int64)]
+   if not np.isfinite(chunk['vertices']).all():raise ValueError('OBJ coordinates exceed STL range')
+   output.write(chunk.tobytes());faces.clear()
+  for line in stream:
+   fields=line.split(b'#',1)[0].split()
+   if not fields:continue
+   if fields[0]==b'v':seen+=1
+   elif fields[0]==b'f':
+    if len(fields)!=4:raise ValueError('OBJ changed during conversion')
+    face=[]
+    for token in fields[1:]:
+     index=int(token.split(b'/',1)[0])
+     if index==0:raise ValueError('OBJ indices are one-based')
+     index=index-1 if index>0 else seen+index
+     if index<0 or index>=len(points):raise ValueError('OBJ vertex index out of range')
+     face.append(index)
+    faces.append(face);written+=1
+    if len(faces)>=8192:flush()
+  flush()
+  if written!=count or seen!=len(points):raise ValueError('OBJ changed during conversion')
+ return True
 def write_stl(triangles):
  with dest.open('wb') as f:
   f.write(b'AuxDash mesh preview'.ljust(80,b'\0'));f.write(struct.pack('<I',len(triangles)))
@@ -81,6 +131,8 @@ elif ext in ('.gcode','.gco'):
   p=(a[0]+ox,a[1]+oy,a[2]);q=(a[0]-ox,a[1]-oy,a[2]);r=(b[0]-ox,b[1]-oy,b[2]);s=(b[0]+ox,b[1]+oy,b[2]);triangles.extend(((p,q,r),(p,r,s)))
  if not triangles:raise ValueError('No printable linear extrusion paths or embedded thumbnail')
  write_stl(triangles)
+elif ext=='.obj' and fast_triangle_obj(source,dest):
+ pass
 else:
  import trimesh
  # Thumbnails use a neutral material: do not load OBJ textures/MTL into memory.
